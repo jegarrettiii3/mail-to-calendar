@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mail→Cal">
+<title>Mail → Calendar</title>
+<style>
+  :root {
+    --navy: #0d1b3e;
+    --amber: #f5a623;
+    --cream: #f0ece4;
+    --bg: #f7f5f0;
+    --border: #d6d0c8;
+    --muted: #7c8aa0;
+    --text: #1a2540;
+    --blue: #3b5fc0;
+    --green: #22c55e;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: -apple-system, 'Inter', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: calc(80px + var(--safe-bottom));
+  }
+
+  /* ── Header ── */
+  .header {
+    background: var(--navy);
+    padding: calc(var(--safe-top) + 16px) 20px 14px;
+    border-bottom: 3px solid var(--amber);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-inner { display: flex; align-items: center; justify-content: space-between; }
+  .header-title { display: flex; align-items: baseline; gap: 8px; }
+  .header-title span { font-size: 20px; font-weight: 800; color: #fff; letter-spacing: -0.3px; }
+  .header-title .arrow { color: var(--amber); }
+  .header-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .badge { background: var(--amber); color: var(--navy); font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 20px; }
+
+  /* ── Content ── */
+  .content { max-width: 600px; margin: 0 auto; padding: 20px 16px; }
+
+  /* ── Stats bar ── */
+  .stats-bar {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    gap: 12px;
+  }
+  .stats-label { font-size: 12px; color: var(--muted); }
+  .stats-label strong { color: var(--text); font-size: 13px; }
+  .progress-wrap { display: flex; align-items: center; gap: 8px; }
+  .progress-track { width: 80px; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--green); border-radius: 3px; transition: width 0.3s; }
+  .progress-label { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+  /* ── Ticket card ── */
+  .ticket { margin-bottom: 20px; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 16px rgba(10,20,60,0.10); }
+
+  .ticket-top {
+    background: var(--navy);
+    color: #fff;
+    padding: 18px 18px 14px;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .date-block {
+    min-width: 50px;
+    text-align: center;
+    background: var(--amber);
+    border-radius: 4px;
+    padding: 6px 6px;
+    color: var(--navy);
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .date-day { font-size: 24px; font-weight: 900; letter-spacing: -1px; }
+  .date-mon { font-size: 10px; font-weight: 700; text-transform: uppercase; margin-top: 1px; }
+  .date-yr  { font-size: 9px; margin-top: 1px; opacity: 0.7; }
+
+  .ticket-title-wrap { flex: 1; min-width: 0; }
+  .ticket-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+  .tentative-badge {
+    font-size: 9px; font-weight: 700; letter-spacing: 1.4px;
+    text-transform: uppercase; color: var(--amber);
+  }
+  .time-chip {
+    font-size: 9px; background: rgba(255,255,255,0.08);
+    color: #aab6cc; padding: 2px 7px; border-radius: 12px;
+  }
+  .ticket-title { font-size: 15px; font-weight: 700; line-height: 1.25; }
+
+  .ticket-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
+
+  .paid-btn {
+    border-radius: 20px; padding: 5px 12px;
+    font-size: 10px; font-weight: 700; cursor: pointer;
+    letter-spacing: 0.8px; text-transform: uppercase;
+    white-space: nowrap; transition: all 0.18s; border: 1.5px solid;
+  }
+  .paid-btn.unpaid { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); color: #aab6cc; }
+  .paid-btn.paid   { background: var(--green); border-color: var(--green); color: #fff; }
+
+  .remove-btn {
+    background: transparent; border: none;
+    color: rgba(255,255,255,0.2); cursor: pointer;
+    font-size: 18px; line-height: 1; padding: 0 2px;
+  }
+
+  /* torn edge */
+  .torn { background: var(--navy); }
+  .torn svg { display: block; width: 100%; height: 12px; }
+
+  /* ticket bottom */
+  .ticket-bottom {
+    background: var(--cream);
+    padding: 12px 18px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .detail-block { flex: 1 1 160px; min-width: 0; }
+  .detail-label {
+    font-size: 9px; font-weight: 700; letter-spacing: 1.2px;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 3px;
+  }
+  .detail-value { font-size: 12px; color: var(--text); line-height: 1.4; }
+  .detail-value a { color: var(--blue); text-decoration: none; }
+  .detail-value .contact-name { font-weight: 600; }
+  .fee-amount { font-size: 20px; font-weight: 800; }
+  .fee-amount.paid { color: var(--green); }
+
+  /* ── Import panel ── */
+  .import-fab {
+    position: fixed;
+    bottom: calc(20px + var(--safe-bottom));
+    right: 20px;
+    background: var(--amber);
+    color: var(--navy);
+    border: none;
+    border-radius: 28px;
+    padding: 14px 22px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(245,166,35,0.4);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    letter-spacing: 0.3px;
+    z-index: 200;
+  }
+
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(10,20,60,0.6);
+    z-index: 300;
+    display: flex; align-items: flex-end;
+    backdrop-filter: blur(4px);
+  }
+  .modal-overlay.hidden { display: none; }
+
+  .modal {
+    background: #fff;
+    border-radius: 20px 20px 0 0;
+    padding: 24px 20px calc(24px + var(--safe-bottom));
+    width: 100%;
+    max-height: 75vh;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .modal-handle { width: 40px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 4px; }
+  .modal h2 { font-size: 17px; font-weight: 800; color: var(--text); }
+  .modal p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .modal textarea {
+    width: 100%; height: 140px; resize: none;
+    padding: 12px; font-family: 'Courier New', monospace; font-size: 12px;
+    border: 1.5px solid var(--border); border-radius: 8px;
+    color: var(--text); outline: none;
+    background: var(--bg);
+  }
+  .modal-actions { display: flex; gap: 10px; }
+  .btn-primary {
+    flex: 1; background: var(--amber); color: var(--navy);
+    border: none; border-radius: 10px; padding: 13px;
+    font-size: 14px; font-weight: 800; cursor: pointer;
+  }
+  .btn-secondary {
+    background: var(--bg); color: var(--muted);
+    border: 1.5px solid var(--border); border-radius: 10px; padding: 13px 16px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .error-msg { font-size: 12px; color: #b91c1c; background: #fff0f0; padding: 10px 12px; border-radius: 6px; border: 1px solid #f87171; }
+
+  /* ── Empty state ── */
+  .empty {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+  }
+  .empty-icon { font-size: 52px; margin-bottom: 16px; }
+  .empty h2 { font-size: 17px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+  .empty p { font-size: 13px; line-height: 1.6; max-width: 280px; margin: 0 auto; }
+  .empty code { background: var(--cream); padding: 2px 6px; border-radius: 4px; font-size: 12px; color: var(--blue); }
+
+  /* ── Month divider ── */
+  .month-divider {
+    font-size: 10px; font-weight: 700; letter-spacing: 1.4px;
+    text-transform: uppercase; color: var(--muted);
+    padding: 6px 4px 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-inner">
+    <div>
+      <div class="header-title">
+        <span>Mail</span>
+        <span class="arrow">→</span>
+        <span>Calendar</span>
+      </div>
+      <div class="header-sub">Tap + to paste events from Claude</div>
+    </div>
+    <div class="badge" id="event-count">0 events</div>
+  </div>
+</div>
+
+<!-- Content -->
+<div class="content">
+  <div class="stats-bar" id="stats-bar" style="display:none">
+    <div class="stats-label"><strong id="source-subject">—</strong><br><span id="source-from"></span></div>
+    <div class="progress-wrap">
+      <span class="progress-label" id="paid-label">0 paid</span>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <div id="events-list"></div>
+
+  <div class="empty" id="empty-state">
+    <div class="empty-icon">📬</div>
+    <h2>No events yet</h2>
+    <p>Ask Claude to fetch an email, then tap <strong>+</strong> and paste the JSON it gives you.</p>
+  </div>
+</div>
+
+<!-- FAB -->
+<button class="import-fab" onclick="openModal()">＋ Import Events</button>
+
+<!-- Modal -->
+<div class="modal-overlay hidden" id="modal-overlay" onclick="closeModalOnOverlay(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2>Paste event JSON</h2>
+    <p>In your Claude Project, say <code style="background:#f0ece4;padding:2px 6px;border-radius:4px;font-size:12px;color:#3b5fc0">"fetch events from [email]"</code> and paste the JSON it returns here.</p>
+    <textarea id="json-input" placeholder='Paste JSON here, e.g.:
+{"subject":"Fwd: Event","from":"sender@email.com","events":[...]}'></textarea>
+    <div class="error-msg" id="parse-error" style="display:none"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="importEvents()">Load Events</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────
+let state = { events: [], subject: '', from: '' };
+
+const STORAGE_KEY = 'mailcal_v1';
+
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) state = JSON.parse(raw);
+  } catch(e) {}
+}
+
+// ── Render ────────────────────────────────────────
+function render() {
+  const list = document.getElementById('events-list');
+  const empty = document.getElementById('empty-state');
+  const statsBar = document.getElementById('stats-bar');
+  const countBadge = document.getElementById('event-count');
+
+  const events = state.events;
+  const paid = events.filter(e => e.paid).length;
+
+  countBadge.textContent = events.length === 1 ? '1 event' : `${events.length} events`;
+
+  if (events.length === 0) {
+    list.innerHTML = '';
+    empty.style.display = 'block';
+    statsBar.style.display = 'none';
+    return;
+  }
+
+  empty.style.display = 'none';
+  statsBar.style.display = 'flex';
+  document.getElementById('source-subject').textContent = state.subject || 'Imported events';
+  document.getElementById('source-from').textContent = state.from || '';
+  document.getElementById('paid-label').textContent = `${paid} of ${events.length} paid`;
+  document.getElementById('progress-fill').style.width = `${events.length ? (paid/events.length)*100 : 0}%`;
+
+  // Group by month
+  const byMonth = {};
+  events.forEach((ev, i) => {
+    const d = new Date(ev.date + 'T12:00:00');
+    const key = d.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+    if (!byMonth[key]) byMonth[key] = [];
+    byMonth[key].push({ ev, i });
+  });
+
+  list.innerHTML = '';
+  Object.entries(byMonth).forEach(([month, items]) => {
+    const divider = document.createElement('div');
+    divider.className = 'month-divider';
+    divider.textContent = month;
+    list.appendChild(divider);
+
+    items.forEach(({ ev, i }) => {
+      list.appendChild(buildCard(ev, i));
+    });
+  });
+}
+
+function buildCard(ev, idx) {
+  const d = new Date(ev.date + 'T12:00:00');
+  const day = d.getDate();
+  const mon = d.toLocaleString('en-US', { month: 'short' }).toUpperCase();
+  const yr  = d.getFullYear();
+
+  const wrap = document.createElement('div');
+  wrap.className = 'ticket';
+  wrap.innerHTML = `
+    <div class="ticket-top">
+      <div class="date-block">
+        <div class="date-day">${day}</div>
+        <div class="date-mon">${mon}</div>
+        <div class="date-yr">${yr}</div>
+      </div>
+      <div class="ticket-title-wrap">
+        <div class="ticket-meta">
+          <span class="tentative-badge">Tentative</span>
+          ${ev.time ? `<span class="time-chip">${ev.time}</span>` : ''}
+        </div>
+        <div class="ticket-title">${ev.title}</div>
+      </div>
+      <div class="ticket-controls">
+        <button class="paid-btn ${ev.paid ? 'paid' : 'unpaid'}" onclick="togglePaid(${idx})">
+          ${ev.paid ? '✓ Paid' : 'Unpaid'}
+        </button>
+        <button class="remove-btn" onclick="removeEvent(${idx})">×</button>
+      </div>
+    </div>
+    <div class="torn">
+      <svg viewBox="0 0 400 12" preserveAspectRatio="none">
+        <path d="M0,6 C20,0 30,12 50,6 C70,0 80,12 100,6 C120,0 135,12 155,6 C175,0 190,12 210,6 C230,0 245,12 265,6 C285,0 300,12 320,6 C340,0 355,12 375,6 C390,0 400,8 400,6 L400,12 L0,12 Z" fill="#f0ece4"/>
+      </svg>
+    </div>
+    <div class="ticket-bottom">
+      ${ev.address ? `<div class="detail-block">
+        <div class="detail-label">📍 Location</div>
+        <div class="detail-value">${ev.address}</div>
+      </div>` : ''}
+      ${(ev.contactName || ev.contactEmail || ev.contactPhone) ? `<div class="detail-block">
+        <div class="detail-label">👤 Contact</div>
+        <div class="detail-value">
+          ${ev.contactName ? `<div class="contact-name">${ev.contactName}</div>` : ''}
+          ${ev.contactEmail ? `<div><a href="mailto:${ev.contactEmail}">${ev.contactEmail}</a></div>` : ''}
+          ${ev.contactPhone ? `<div><a href="tel:${ev.contactPhone}">${ev.contactPhone}</a></div>` : ''}
+        </div>
+      </div>` : ''}
+      ${ev.fee ? `<div class="detail-block" style="flex:0 0 auto">
+        <div class="detail-label">💳 Fee</div>
+        <div class="detail-value fee-amount ${ev.paid ? 'paid' : ''}">${ev.fee}</div>
+      </div>` : ''}
+    </div>
+  `;
+  return wrap;
+}
+
+// ── Actions ───────────────────────────────────────
+function togglePaid(idx) {
+  state.events[idx].paid = !state.events[idx].paid;
+  save(); render();
+}
+
+function removeEvent(idx) {
+  state.events.splice(idx, 1);
+  save(); render();
+}
+
+// ── Modal ─────────────────────────────────────────
+function openModal() {
+  document.getElementById('modal-overlay').classList.remove('hidden');
+  document.getElementById('json-input').value = '';
+  document.getElementById('parse-error').style.display = 'none';
+  setTimeout(() => document.getElementById('json-input').focus(), 100);
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.add('hidden');
+}
+
+function closeModalOnOverlay(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+}
+
+function importEvents() {
+  const raw = document.getElementById('json-input').value.trim();
+  const errEl = document.getElementById('parse-error');
+  errEl.style.display = 'none';
+
+  try {
+    // Accept either a full object {subject, from, events:[]} or a bare array []
+    let parsed = JSON.parse(raw);
+    let events, subject = '', from = '';
+
+    if (Array.isArray(parsed)) {
+      events = parsed;
+    } else if (parsed.events && Array.isArray(parsed.events)) {
+      events = parsed.events;
+      subject = parsed.subject || '';
+      from = parsed.from || '';
+    } else {
+      throw new Error('Expected a JSON array or an object with an "events" array.');
+    }
+
+    if (events.length === 0) throw new Error('No events found in the JSON.');
+
+    // Merge or replace
+    const replacing = state.events.length > 0;
+    state.events = events.map((e, i) => ({ ...e, id: `evt-${Date.now()}-${i}`, paid: false }));
+    if (subject) state.subject = subject;
+    if (from) state.from = from;
+
+    save(); render(); closeModal();
+  } catch(e) {
+    errEl.textContent = '⚠ ' + e.message;
+    errEl.style.display = 'block';
+  }
+}
+
+// ── Boot ─────────────────────────────────────────
+load(); render();
+</script>
+</body>
+</html>
